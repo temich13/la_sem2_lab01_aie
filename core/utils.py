@@ -1,52 +1,70 @@
 # core/utils.py
 
-"""Вспомогательные функции для работы с тензорами."""
+"""Вспомогательные утилиты для работы с тензорными структурами."""
 
 
-def validate_shape(
-    shape: tuple[int, ...] | list[int]
-) -> tuple[int, ...]:
+def validate_shape(shape: tuple[int, ...] | list[int]) -> tuple[int, ...]:
     """
-    Проверяет корректность формы тензора и приводит её к стандартному виду.
+    Проверяет корректность формы и приводит её к неизменяемому виду (tuple).
 
-    Убеждается, что shape является последовательностью положительных целых
-    чисел. Преобразует список в кортеж для единообразия.
+    Убеждается, что все элементы — положительные целые числа.
 
     Args:
-        shape: кортеж или список размеров тензора по каждой моде
+        shape: список или кортеж размерностей
 
     Returns:
-        tuple: проверенный кортеж положительных целых чисел
+        tuple[int, ...]: нормализованная форма
 
     Raises:
-        TypeError:  если shape не является tuple или list
-        ValueError: если хотя бы один элемент shape не является
-                    положительным целым числом
+        TypeError: если передан не list и не tuple
+        ValueError: если элементы не являются положительными int
     """
-    pass
+    if not isinstance(shape, (list, tuple)):
+        raise TypeError(
+            f"Ожидался list или tuple, получено {type(shape).__name__}"
+        )
+
+    normalized: list[int] = []
+    for value in shape:
+        if type(value) is bool or not isinstance(value, int):
+            raise ValueError(f"Недопустимое значение в shape: {value!r}")
+        if value <= 0:
+            raise ValueError(f"Размер должен быть > 0, получено {value}")
+        normalized.append(value)
+
+    return tuple(normalized)
 
 
 def compute_size(shape: tuple[int, ...]) -> int:
     """
-    Возвращает общее число элементов тензора заданной формы.
+    Вычисляет общее количество элементов тензора.
 
     Args:
-        shape: кортеж размеров тензора (n_0, n_1, ..., n_{d-1})
+        shape: размерности тензора
     """
-    pass
+    total = 1
+    for dim in shape:
+        total *= dim
+    return total
 
 
 def compute_strides(shape: tuple[int, ...]) -> tuple[int, ...]:
     """
-    Возвращает кортеж strides, содержащий для каждой моды k свой strides[k].
-
-    Stride по моде k — это число элементов в плоском списке, на которое
-    нужно сдвинуться, чтобы перейти к следующему элементу вдоль моды k.
+    Вычисляет шаги (strides) для перехода по многомерному массиву.
 
     Args:
-        shape: кортеж размеров тензора (n_0, n_1, ..., n_{d-1})
+        shape: форма тензора
     """
-    pass
+    rank = len(shape)
+    if rank == 0:
+        return ()
+
+    strides = [1] * rank
+
+    for i in range(rank - 2, -1, -1):
+        strides[i] = strides[i + 1] * shape[i + 1]
+
+    return tuple(strides)
 
 
 def multi_index_to_flat(
@@ -54,14 +72,16 @@ def multi_index_to_flat(
     strides: tuple[int, ...]
 ) -> int:
     """
-    Возвращает позицию элемента в плоском списке данных по его
-    многомерным координатам и заранее вычисленным strides.
+    Переводит многомерный индекс в линейный.
 
     Args:
-        multi_index: кортеж индексов (i_0, i_1, ..., i_{d-1})
-        strides:     кортеж шагов   (s_0, s_1, ..., s_{d-1})
+        multi_index: координаты элемента
+        strides: шаги по каждой оси
     """
-    pass
+    position = 0
+    for coord, step in zip(multi_index, strides):
+        position += coord * step
+    return position
 
 
 def flat_to_multi_index(
@@ -69,29 +89,39 @@ def flat_to_multi_index(
     shape: tuple[int, ...]
 ) -> tuple[int, ...]:
     """
-    Возвращает мультииндекс на основе плоского индекса.
+    Преобразует линейный индекс в многомерный.
 
     Args:
-        flat_index: плоский индекс в списке данных
-        shape:      кортеж размеров тензора (n_0, n_1, ..., n_{d-1})
+        flat_index: индекс в плоском массиве
+        shape: форма тензора
     """
-    pass
+    dims = len(shape)
+    coords = [0] * dims
+
+    remainder = flat_index
+
+    for i in range(dims - 1, -1, -1):
+        coords[i] = remainder % shape[i]
+        remainder //= shape[i]
+
+    return tuple(coords)
+
 
 def check_shapes_match(
     shape1: tuple[int, ...],
     shape2: tuple[int, ...]
 ) -> None:
     """
-    Проверяет совпадение форм двух тензоров.
-
-    Используется перед поэлементными операциями (сложение, вычитание),
-    чтобы гарантировать совместимость тензоров.
+    Проверяет равенство форм двух тензоров.
 
     Args:
-        shape1: кортеж размеров первого тензора
-        shape2: кортеж размеров второго тензора
+        shape1: первая форма
+        shape2: вторая форма
 
     Raises:
-        ValueError: если формы не совпадают
+        ValueError: если формы различаются
     """
-    pass
+    if shape1 != shape2:
+        raise ValueError(
+            f"Несовместимые формы: {shape1} != {shape2}"
+        )
